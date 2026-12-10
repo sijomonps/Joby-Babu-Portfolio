@@ -41,13 +41,48 @@ export function PageMotion() {
 
       window.clearTimeout(settle);
       layer?.classList.add("is-scrolling");
-      settle = window.setTimeout(clearBlur, 140);
+      settle = window.setTimeout(clearBlur, 165);
+    }
+
+    const targets: HTMLElement[] = [];
+    const reveal = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || entry.target.classList.contains("scroll-revealed")) continue;
+        entry.target.classList.remove("scroll-pending");
+        entry.target.classList.add("scroll-revealed");
+      }
+    }) : null;
+
+    // Leave room for the entrance's 32px translation before rearming it.
+    const reset = reveal ? new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) continue;
+        entry.target.classList.remove("scroll-revealed");
+        entry.target.classList.add("scroll-pending");
+      }
+    }, { rootMargin: "40px 0px" }) : null;
+
+    if (reveal && reset) {
+      document.querySelectorAll(".portfolio-index, .page-section").forEach((section) => {
+        section.querySelectorAll<HTMLElement>("h2, .area-link, .book-feature, .publication-row, .project-note, .teaching-intro p, .teaching-list li, .community-row, .background-list").forEach((element, index) => {
+          element.style.setProperty("--reveal-delay", `${Math.min(index, 4) * 80}ms`);
+          targets.push(element);
+          reveal.observe(element);
+          reset.observe(element);
+        });
+      });
     }
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     reducedMotion.addEventListener("change", clearBlur);
     return () => {
       clearBlur();
+      reveal?.disconnect();
+      reset?.disconnect();
+      for (const target of targets) {
+        target.classList.remove("scroll-pending", "scroll-revealed");
+        target.style.removeProperty("--reveal-delay");
+      }
       window.removeEventListener("scroll", handleScroll);
       reducedMotion.removeEventListener("change", clearBlur);
     };

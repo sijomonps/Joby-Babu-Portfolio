@@ -7,17 +7,14 @@ export function CommunityAccent() {
 
   useEffect(() => {
     const rule = accent.current;
-    if (!rule || !("IntersectionObserver" in window)) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const section = rule?.parentElement;
+    if (!rule || !section || !("IntersectionObserver" in window)) return;
 
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        rule.classList.add("community-accent-reveal");
-        observer.disconnect();
-      }
+      rule.classList.toggle("community-accent-reveal", entry.isIntersecting);
     }, { threshold: 0.1 });
 
-    observer.observe(rule);
+    observer.observe(section);
     return () => observer.disconnect();
   }, []);
 

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title,
   description,
   openGraph: { title, description, type: "website", locale: "en_IN" },
-  icons: { icon: "/assets/icon.png" },
+  icons: { icon: { url: "/assets/jb-favicon.svg", type: "image/svg+xml" } },
   other: { "page-type": "service", "site-kind": "other" },
 };
 

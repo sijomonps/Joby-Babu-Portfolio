@@ -5,7 +5,6 @@ import { portfolioAreas } from "@/content/portfolio";
 
 const mobileCarousel = "(max-width: 767px)";
 const reducedMotion = "(prefers-reduced-motion: reduce)";
-const advanceDelay = 4500;
 
 function showCard(list: HTMLUListElement, index: number, behavior: ScrollBehavior) {
   const first = list.firstElementChild as HTMLElement;
@@ -16,7 +15,7 @@ function showCard(list: HTMLUListElement, index: number, behavior: ScrollBehavio
 export function PortfolioIndex() {
   const rail = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const previewDone = useRef(false);
 
   useEffect(() => {
     const list = rail.current;
@@ -24,37 +23,26 @@ export function PortfolioIndex() {
 
     const mobile = window.matchMedia(mobileCarousel);
     const motion = window.matchMedia(reducedMotion);
-    let inView = false;
     let timer: number | undefined;
-
-    function schedule() {
-      window.clearTimeout(timer);
-      if (paused || !inView || !mobile.matches || motion.matches || document.hidden) return;
-
-      timer = window.setTimeout(() => {
-        if (!list) return;
-        const next = (active + 1) % portfolioAreas.length;
-        showCard(list, next, next === 0 ? "auto" : "smooth");
-      }, advanceDelay);
-    }
-
     const observer = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting && entry.intersectionRatio >= 0.55;
-      schedule();
-    }, { threshold: 0.55 });
+      window.clearTimeout(timer);
+      if (!entry.isIntersecting || entry.intersectionRatio < 0.3 || previewDone.current || !mobile.matches || motion.matches || document.hidden) return;
+      timer = window.setTimeout(() => {
+        if (previewDone.current || !mobile.matches || motion.matches || document.hidden) return;
+        previewDone.current = true;
+        showCard(list, 1, "smooth");
+        observer.disconnect();
+      }, 160);
+    }, { threshold: 0.3 });
 
     observer.observe(list);
-    document.addEventListener("visibilitychange", schedule);
-    mobile.addEventListener("change", schedule);
-    motion.addEventListener("change", schedule);
     return () => {
       window.clearTimeout(timer);
       observer.disconnect();
-      document.removeEventListener("visibilitychange", schedule);
-      mobile.removeEventListener("change", schedule);
-      motion.removeEventListener("change", schedule);
     };
-  }, [active, paused]);
+  }, []);
+
+  function stopPreview() { previewDone.current = true; }
 
   function updateActive() {
     const list = rail.current;
@@ -71,7 +59,7 @@ export function PortfolioIndex() {
 
   function moveBy(step: number) {
     if (!rail.current) return;
-    setPaused(true);
+    stopPreview();
     const next = (active + step + portfolioAreas.length) % portfolioAreas.length;
     showCard(rail.current, next, window.matchMedia(reducedMotion).matches ? "auto" : "smooth");
   }
@@ -84,10 +72,10 @@ export function PortfolioIndex() {
         id="portfolio-area-cards"
         ref={rail}
         onScroll={updateActive}
-        onFocusCapture={() => setPaused(true)}
-        onPointerDown={() => setPaused(true)}
+        onFocusCapture={stopPreview}
+        onPointerDown={stopPreview}
         onWheel={(event) => {
-          if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) setPaused(true);
+          if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) stopPreview();
         }}
       >
         {portfolioAreas.map(({ title, href, image }) => (
@@ -109,9 +97,6 @@ export function PortfolioIndex() {
             <span key={href} className={index === active ? "is-current" : undefined} aria-hidden="true" />
           ))}
         </div>
-        <button className="carousel-pause" type="button" aria-controls="portfolio-area-cards" onClick={() => setPaused(!paused)}>
-          {paused ? "Play" : "Pause"}
-        </button>
         <button type="button" aria-label="Previous card" aria-controls="portfolio-area-cards" onClick={() => moveBy(-1)}>←</button>
         <button type="button" aria-label="Next card" aria-controls="portfolio-area-cards" onClick={() => moveBy(1)}>→</button>
       </div>
